@@ -20,3 +20,5 @@ results/*/runs/
 results/smoke/
 
 .DS_Store
+
+.variations.log

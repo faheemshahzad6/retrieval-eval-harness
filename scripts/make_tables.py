@@ -41,10 +41,11 @@ def headline(res: dict) -> str:
         for s in STAGES
     }
     nq = sum(res["datasets"][d]["queries"] for d in names)
-    parts = ", ".join(f"{STAGE_LABELS[s].lower()} {fmt(avg[s])}" for s in STAGES)
+    parts = "; ".join(f"{STAGE_LABELS[s]} {fmt(avg[s])}" for s in STAGES)
+    sets = " and ".join(label(d) for d in names)
     return (
-        f"Averaged over {len(names)} public test sets ({nq} test queries in total), "
-        f"nDCG@10 measured on this machine is: {parts}."
+        f"Headline: nDCG@10 averaged over {sets} ({nq:,} test queries in total), "
+        f"measured on this machine: {parts}."
     )
 
 
@@ -109,18 +110,24 @@ def setup_table(res: dict) -> list[str]:
 
 def variations_table(var: dict, base: dict) -> list[str]:
     rows = [
-        "| Variation | Dataset | nDCG@10 | Change against the default | Recall@100 | MRR@10 | "
-        "Median latency | Reranking step alone |",
-        "|---|---|---:|---:|---:|---:|---:|---:|",
+        "| Variation | Dataset | nDCG@10 | Against hybrid + default reranker (top 100) | "
+        "Against hybrid, no reranker | MRR@10 | Reranking step alone, median |",
+        "|---|---|---:|---:|---:|---:|---:|",
     ]
     for v in var["variations"]:
-        for d, r in v["datasets"].items():
+        for d in base["datasets"]:
+            r = v["datasets"].get(d)
+            if r is None:
+                rows.append(f"| {v['label']} | {label(d)} | not run | | | | |")
+                continue
             m = r["metrics"]
-            b = base["datasets"][d]["stages"][v["compare_to"]]["metrics"]["ndcg@10"]
+            st = base["datasets"][d]["stages"]
+            rer = st[v["compare_to"]]["metrics"]["ndcg@10"]
+            hyb = st["hybrid"]["metrics"]["ndcg@10"]
             rows.append(
-                f"| {v['label']} | {label(d)} | {fmt(m['ndcg@10'])} | "
-                f"{m['ndcg@10'] - b:+.3f} | {fmt(m['recall@100'])} | {fmt(m['mrr@10'])} | "
-                f"{r['latency_ms']['median']:.1f} ms | {r['rerank_only_median_ms']:.1f} ms |"
+                f"| {v['label']} | {label(d)} | {fmt(m['ndcg@10'])} | {m['ndcg@10'] - rer:+.3f} | "
+                f"{m['ndcg@10'] - hyb:+.3f} | {fmt(m['mrr@10'])} | "
+                f"{r['rerank_only_median_ms']:.0f} ms |"
             )
     return rows
 
@@ -142,7 +149,7 @@ def generated_sections(res: dict, var: dict | None) -> dict[str, str]:
                 *full_table(res),
                 "",
                 f"Where the right document ends up, per query. The best pipeline by average "
-                f"nDCG@10 is {STAGE_LABELS[best].lower()}. A query counts as retrieved when any "
+                f"nDCG@10 is {STAGE_LABELS[best]}. A query counts as retrieved when any "
                 f"relevant document is in the top {res['config']['candidate_depth']}.",
                 "",
                 *failure_table(res),
@@ -158,7 +165,9 @@ def generated_sections(res: dict, var: dict | None) -> dict[str, str]:
     if var:
         blocks["variations"] = "\n".join(
             [
-                "Variations, each fixed before it was run and reported whether it helped or not:",
+                "Reranker variations. Each reranks the same saved hybrid candidates, was fixed "
+                "before it was run, and is reported whether it helped or not. Recall@100 does "
+                "not change because reranking only reorders the top 20.",
                 "",
                 *variations_table(var, res),
             ]

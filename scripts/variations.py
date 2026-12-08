@@ -3,6 +3,9 @@
 Reads the hybrid candidate lists saved by scripts/evaluate.py (results/runs/) and reranks
 them again, so the first-stage retrieval is identical across variations. Every variation
 listed here is reported, whether it helped or not; none of them replaces the default.
+All three rerankers run at depth 20 so they compare like for like; the larger two cost
+about 1 s per query at depth 100 on the shared laptop GPU. Results are saved after each
+dataset and finished entries are skipped on a rerun, so an interrupted run resumes.
 
     uv run python scripts/variations.py
 """
@@ -33,15 +36,14 @@ VARIATIONS = [
     },
     {
         "name": "bge_reranker_base",
-        "label": "Larger reranker (bge-reranker-base) on the top 100",
+        "label": "Larger reranker (bge-reranker-base) on the top 20",
         "model": "BAAI/bge-reranker-base",
         "revision": "2cfc18c9415c912f9d8155881c133215df768a70",
-        "depth": 100,
+        "depth": 20,
         "max_length": 512,
         "compare_to": "hybrid_rerank",
     },
     {
-        # About 2x the parameters of bge-reranker-base; depth 20 keeps the run under budget.
         "name": "bge_reranker_v2_m3",
         "label": "Larger multilingual reranker (bge-reranker-v2-m3) on the top 20",
         "model": "BAAI/bge-reranker-v2-m3",
@@ -65,6 +67,9 @@ def main() -> None:
     device = base["device"] if base["device"] in ("mps", "cpu") else pick_device()
 
     out = {"device": device, "variations": []}
+    if args.out.exists() and not args.limit:
+        out = json.loads(args.out.read_text())
+    done = {v["name"]: v for v in out["variations"]}
     data = {name: load(config.DATASETS[name]) for name in base["datasets"]}
     hybrid = {
         name: json.loads((runs_dir / f"{name}.json").read_text())["hybrid"] for name in data
@@ -73,8 +78,17 @@ def main() -> None:
         print(v["label"])
         entry = {k: v[k] for k in ("name", "label", "model", "revision", "depth", "max_length",
                                     "compare_to")}
-        entry["datasets"] = {}
+        old = done.get(v["name"])
+        if old and all(old.get(k) == entry[k] for k in entry):
+            entry["datasets"] = old["datasets"]
+        else:
+            out["variations"] = [x for x in out["variations"] if x["name"] != v["name"]]
+            entry["datasets"] = {}
+        out["variations"].append(entry)
         for name, ds in data.items():
+            if name in entry["datasets"]:
+                print(f"  {name}: already done")
+                continue
             rr = Reranker(ds.doc_ids, ds.doc_texts, device, model=v["model"],
                           revision=v["revision"], max_length=v["max_length"])
             qids = list(ds.queries)[: args.limit]
@@ -101,7 +115,8 @@ def main() -> None:
             print(f"  {name}: nDCG@10 {m['ndcg@10']:.4f}  R@100 {m['recall@100']:.4f}  "
                   f"MRR@10 {m['mrr@10']:.4f}")
             del rr
-        out["variations"].append(entry)
+            args.out.write_text(json.dumps(out, indent=1) + "\n")
+    out["variations"].sort(key=lambda x: [v["name"] for v in VARIATIONS].index(x["name"]))
     args.out.write_text(json.dumps(out, indent=1) + "\n")
     print(f"wrote {args.out.name}")
 
