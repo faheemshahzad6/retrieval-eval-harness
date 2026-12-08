@@ -90,13 +90,20 @@ class DenseRetriever:
 
 
 class Reranker:
-    def __init__(self, doc_ids: list[str], doc_texts: list[str], device: str, batch_size: int = 50):
+    def __init__(
+        self,
+        doc_ids: list[str],
+        doc_texts: list[str],
+        device: str,
+        batch_size: int = 50,
+        model: str = config.RERANKER_MODEL,
+        revision: str = config.RERANKER_REVISION,
+        max_length: int | None = None,
+    ):
         self.text = dict(zip(doc_ids, doc_texts, strict=True))
         self.device = device
         self.batch_size = batch_size
-        self.model = CrossEncoder(
-            config.RERANKER_MODEL, revision=config.RERANKER_REVISION, device=device
-        )
+        self.model = CrossEncoder(model, revision=revision, device=device, max_length=max_length)
 
     def rerank(self, query: str, candidates: list[str], depth: int) -> list[str]:
         head, tail = candidates[:depth], candidates[depth:]
