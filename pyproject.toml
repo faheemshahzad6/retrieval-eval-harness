@@ -1,0 +1,39 @@
+[project]
+name = "retrieval-eval-harness"
+version = "0.1.0"
+description = "Stage-by-stage search quality measurement: BM25, dense, hybrid and reranked retrieval on public test sets."
+authors = [
+    { name = "Faheem Shehzad", email = "140094312+faheemshahzad6@users.noreply.github.com" }
+]
+license = "MIT"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "bm25s==0.3.17",
+    "huggingface-hub==2.6.0",
+    "numpy==2.5.5",
+    "pyarrow==26.0.1",
+    "pystemmer==3.1.0",
+    "sentence-transformers==6.3.0",
+    "torch==2.15.0",
+    "transformers==5.27.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "ruff==0.17.6",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
