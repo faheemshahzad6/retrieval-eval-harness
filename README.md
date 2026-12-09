@@ -1,5 +1,7 @@
 # retrieval-eval-harness
 
+Built and measured by [Coreferent](https://www.coreferent.com): search quality stage by stage: keyword, vector, hybrid and reranking, on public test sets. Write-up: [coreferent.com/work/retrieval-eval-harness](https://www.coreferent.com/work/retrieval-eval-harness). Every result we have measured: [coreferent.com/results](https://www.coreferent.com/results).
+
 This repository measures search quality stage by stage on public test sets, the same way we audit a client's search: keyword search (BM25) alone, vector search with a small open embedding model alone, the two merged with reciprocal rank fusion, and the merged list reranked by a small open cross-encoder. It answers the question "is hybrid search better than vector search, and what does a reranker add" with numbers measured on one laptop that anyone can re-run.
 <!-- headline:start -->
 Headline: nDCG@10 averaged over SciFact and SCIDOCS (1,300 test queries in total), measured on this machine: BM25 0.422; Dense 0.459; Hybrid (RRF) 0.460; Hybrid + reranker 0.428.
